@@ -16,7 +16,6 @@ import Data.HashMap.Strict qualified as HashMap
 import Data.Proxy
 import Data.Text qualified as T
 import ESPBunker.Actions (ESPAction, ESPActionF (..))
-import ESPBunker.Components (PlatformToSymbol)
 import ESPBunker.DSL
 import ESPBunker.Interpreter.Fold (ifoldFree)
 import ESPBunker.KeyMapOptions (toKeyMap)
@@ -131,28 +130,28 @@ toReportWriter = ifoldFree reportAlg
     reportAlg (MkOTA _ next) = next
     reportAlg (MkWebServer _ next) = next
     reportAlg (MkScript @name action next) = do
-      let scriptReport = ScriptReport (T.pack (snakeCase (symbolVal (Proxy @name)))) action
+      let scriptReport = ScriptReport (idOf @name) action
       tell $ Report [] [] [scriptReport] [] mempty
       next
     reportAlg (MkOutput @name @platform @pin _opts next) = do
-      let n = T.pack (symbolVal (Proxy @name))
-          sym = T.pack (symbolVal (Proxy @(PlatformToSymbol platform)))
+      let n = idOf @name
+          sym = platformOf @platform
           pinType = if sym == "ledc" then "LEDC" else "GPIO"
           componentReport = ComponentReport n "Output" (Just (prettyPlatform sym))
           pinReport = PinReport pinType (fromIntegral (natVal (Proxy @pin))) n
       tell $ Report [componentReport] [pinReport] [] [] mempty
       next
     reportAlg (MkLight @name @platform _options platformOptions next) = do
-      let n = T.pack (symbolVal (Proxy @name))
-          sym = T.pack (symbolVal (Proxy @(PlatformToSymbol platform)))
+      let n = idOf @name
+          sym = platformOf @platform
           outs = HashMap.singleton n (extractLinks (toKeyMap platformOptions))
           componentReport =
             ComponentReport n "Light" (Just (prettyPlatform sym))
       tell $ Report [componentReport] [] [] [] outs
       next
     reportAlg (MkBinarySensor @name @platform @pin options _platformOptions next) = do
-      let n = T.pack (symbolVal (Proxy @name))
-          sym = T.pack (symbolVal (Proxy @(PlatformToSymbol platform)))
+      let n = idOf @name
+          sym = platformOf @platform
           componentReport = ComponentReport n "Binary Sensor" $ Just (prettyPlatform sym)
           pinReport = PinReport "GPIO" (fromIntegral (natVal (Proxy @pin))) n
           automationReports =
@@ -166,8 +165,8 @@ toReportWriter = ifoldFree reportAlg
       tell $ Report [componentReport] [pinReport] [] automationReports mempty
       next
     reportAlg (MkSwitch @name @platform @pin opts next) = do
-      let n = T.pack (symbolVal (Proxy @name))
-          sym = T.pack (symbolVal (Proxy @(PlatformToSymbol platform)))
+      let n = idOf @name
+          sym = platformOf @platform
           componentReport = ComponentReport n "Switch" (Just (prettyPlatform sym))
           pinReport = PinReport "GPIO" (fromIntegral (natVal (Proxy @pin))) n
           automationReports =
@@ -178,7 +177,7 @@ toReportWriter = ifoldFree reportAlg
       tell $ Report [componentReport] [pinReport] [] automationReports mempty
       next
     reportAlg (MkButton @name @pin options next) = do
-      let n = T.pack (symbolVal (Proxy @name))
+      let n = idOf @name
           componentReport = ComponentReport n "Button" Nothing
           pinReport = PinReport "GPIO" (fromIntegral (natVal (Proxy @pin))) n
           automationReports =
@@ -186,45 +185,45 @@ toReportWriter = ifoldFree reportAlg
       tell $ Report [componentReport] [pinReport] [] automationReports mempty
       next
     reportAlg (MkSensor @name @platform @pin _opts _platformOpts next) = do
-      let n = T.pack (symbolVal (Proxy @name))
-          sym = T.pack (symbolVal (Proxy @(PlatformToSymbol platform)))
+      let n = idOf @name
+          sym = platformOf @platform
           platform = prettyPlatform sym
           componentReport = ComponentReport n "Sensor" (Just platform)
           pinReport = PinReport "ADC" (fromIntegral (natVal (Proxy @pin))) n
       tell $ Report [componentReport] [pinReport] [] [] mempty
       next
     reportAlg (MkTextSensor @name next) = do
-      let n = T.pack (symbolVal (Proxy @name))
+      let n = idOf @name
       tell $ Report [ComponentReport n "Text Sensor" Nothing] [] [] [] mempty
       next
     reportAlg (MkNumber @name _options next) = do
-      let n = T.pack (symbolVal (Proxy @name))
+      let n = idOf @name
       tell $ Report [ComponentReport n "Number" Nothing] [] [] [] mempty
       next
     reportAlg (MkSelect @name _options next) = do
-      let n = T.pack (symbolVal (Proxy @name))
+      let n = idOf @name
       tell $ Report [ComponentReport n "Select" Nothing] [] [] [] mempty
       next
     reportAlg (MkCover @name @platform opts next) = do
-      let n = T.pack (symbolVal (Proxy @name))
-          sym = T.pack (symbolVal (Proxy @(PlatformToSymbol platform)))
+      let n = idOf @name
+          sym = platformOf @platform
           outs = HashMap.singleton n (extractLinks (toKeyMap opts))
           component = ComponentReport n "Cover" (Just (prettyPlatform sym))
       tell $ Report [component] [] [] [] outs
       next
     reportAlg (MkI2C @name _options next) = do
-      let n = T.pack (symbolVal (Proxy @name))
+      let n = idOf @name
       let componentReport = ComponentReport n "I2C" Nothing
       tell $ Report [componentReport] [] [] [] mempty
       next
     reportAlg (MkPN532I2C @name options next) = do
-      let n = T.pack (symbolVal (Proxy @name))
+      let n = idOf @name
       let automations = catMaybes [mkAuto n "onTag" =<< pn532I2COnTag options]
       let component = ComponentReport n "PN532 I2C" Nothing
       tell $ Report [component] [] [] automations mempty
       next
     reportAlg (MkInterval @name options next) = do
-      let n = T.pack (symbolVal (Proxy @name))
+      let n = idOf @name
       let automations = catMaybes [mkAuto n "interval" (intervalAction options)]
       let component = ComponentReport n "Interval" Nothing
       tell $ Report [component] [] [] automations mempty

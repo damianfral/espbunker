@@ -1,5 +1,7 @@
 {-# LANGUAGE GHC2024 #-}
 {-# LANGUAGE AllowAmbiguousTypes #-}
+{-# LANGUAGE OverloadedLists #-}
+{-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE TypeAbstractions #-}
 {-# LANGUAGE TypeFamilies #-}
 {-# LANGUAGE NoImplicitPrelude #-}
@@ -9,6 +11,7 @@ module ESPBunker.DSL where
 import Control.Monad.Indexed (IxFunctor (..), ireturn, (>>>=))
 import Control.Monad.Indexed.Free (IxFree (..), iliftFree)
 import Data.Aeson
+import Data.Aeson.Casing (snakeCase)
 import Data.Aeson.KeyMap (KeyMap, insert, insertWith)
 import ESPBunker.Actions (ESPAction)
 import ESPBunker.Boards ()
@@ -18,6 +21,20 @@ import ESPBunker.KeyMapOptions (KeyMapOptions (..))
 import ESPBunker.Options
 import GHC.TypeLits
 import Relude
+
+--------------------------------------------------------------------------------
+
+nameOf :: forall name. (KnownSymbol name) => Text
+nameOf = toText (symbolVal (Proxy @name))
+
+idOf :: forall name. (KnownSymbol name) => Text
+idOf = toText (snakeCase (symbolVal (Proxy @name)))
+
+platformOf :: forall platform. (KnownSymbol (PlatformToSymbol platform)) => Text
+platformOf = toText (symbolVal (Proxy @(PlatformToSymbol platform)))
+
+named :: forall name. (KnownSymbol name) => KeyMap Value
+named = ["name" .= nameOf @name, "id" .= idOf @name]
 
 --------------------------------------------------------------------------------
 
