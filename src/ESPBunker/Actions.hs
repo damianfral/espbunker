@@ -1,8 +1,11 @@
 {-# LANGUAGE GHC2024 #-}
+{-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedLists #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE TypeAbstractions #-}
 {-# LANGUAGE NoImplicitPrelude #-}
+
+{- HLINT ignore "Use record patterns" -}
 
 module ESPBunker.Actions where
 
@@ -11,6 +14,7 @@ import Control.Monad.Writer (MonadWriter (tell), Writer, execWriter)
 import Data.Aeson
 import Data.Aeson.Casing (snakeCase)
 import Data.Proxy
+import Data.Text qualified as T
 import ESPBunker.Components
 import GHC.TypeLits
 import Relude
@@ -203,78 +207,69 @@ interpretAction :: Free ESPActionF () -> Array
 interpretAction = execWriter . foldFree go
   where
     go :: ESPActionF x -> Writer Array x
-    go (ToggleSwitch @name _switch next) = do
-      tell [Object $ "switch.toggle" .= snakeCase (symbolVal (Proxy @name))]
-      pure next
-    go (TurnOnSwitch @name _switch next) = do
-      tell [Object $ "switch.turn_on" .= snakeCase (symbolVal (Proxy @name))]
-      pure next
-    go (TurnOffSwitch @name _switch next) = do
-      tell [Object $ "switch.turn_off" .= snakeCase (symbolVal (Proxy @name))]
-      pure next
-    go (TurnOnLight @name _light next) = do
-      tell [Object $ "light.turn_on" .= snakeCase (symbolVal (Proxy @name))]
-      pure next
-    go (TurnOffLight @name _light next) = do
-      tell [Object $ "light.turn_off" .= snakeCase (symbolVal (Proxy @name))]
-      pure next
-    go (LogMsg msg next) = do
-      tell [Object $ "logger.log" .= msg]
-      pure next
-    go (Delay ms next) = do
-      tell [Object $ "delay" .= (show @Text ms <> "ms")]
-      pure next
-    go (ComponentUpdate cID next) = do
-      tell [Object $ "component.update" .= cID]
-      pure next
-    go (ComponentSuspend cID next) = do
-      tell [Object $ "component.suspend" .= cID]
-      pure next
-    go (IfSwitchIsOn switch thenAction elseAction next) = do
-      tell $ ifAction "switch.is_on" switch thenAction elseAction
-      pure next
-    go (IfSwitchIsOff switch thenAction elseAction next) = do
-      tell $ ifAction "switch.is_off" switch thenAction elseAction
-      pure next
-    go (RunScript @name _script next) = do
-      tell [Object $ "script.execute" .= snakeCase (symbolVal (Proxy @name))]
-      pure next
-    go (SetNumber @name _number val next) = do
-      let obj = ["id" .= snakeCase (symbolVal (Proxy @name)), "value" .= val]
-      tell [Object $ "number.set" .= object obj]
-      pure next
-    go (IncrementNumber @name _number _val next) = do
-      tell [Object $ "number.increment" .= snakeCase (symbolVal (Proxy @name))]
-      pure next
-    go (DecrementNumber @name _number _val next) = do
-      tell [Object $ "number.decrement" .= snakeCase (symbolVal (Proxy @name))]
-      pure next
-    go (SetOutputValue @name _output val next) = do
-      let n = symbolVal (Proxy @name)
-          setLevel = object ["id" .= snakeCase n, "level" .= val]
-      tell [Object $ "output.set_level" .= setLevel]
-      pure next
-    go (TurnOnOutput @name _output next) = do
-      tell [Object $ "output.turn_on" .= snakeCase (symbolVal (Proxy @name))]
-      pure next
-    go (TurnOffOutput @name _output next) = do
-      tell [Object $ "output.turn_off" .= snakeCase (symbolVal (Proxy @name))]
-      pure next
-    go (OpenCover @name _cover next) = do
-      tell [Object $ "cover.open" .= snakeCase (symbolVal (Proxy @name))]
-      pure next
-    go (CloseCover @name _cover next) = do
-      tell [Object $ "cover.close" .= snakeCase (symbolVal (Proxy @name))]
-      pure next
-    go (StopCover @name _cover next) = do
-      tell [Object $ "cover.stop" .= snakeCase (symbolVal (Proxy @name))]
-      pure next
-    go (SampleSensor @name _sensor next) = do
-      tell [Object $ "component.update" .= snakeCase (symbolVal (Proxy @name))]
-      pure next
-    go (SampleTextSensor @name _sensor next) = do
-      tell [Object $ "component.update" .= snakeCase (symbolVal (Proxy @name))]
-      pure next
+    go action = do
+      tell $ step action
+      pure $ nextOf action
+
+    nextOf :: ESPActionF x -> x
+    nextOf = \case
+      CloseCover _ next -> next
+      DecrementNumber _ _ next -> next
+      Delay _ next -> next
+      ComponentUpdate _ next -> next
+      ComponentSuspend _ next -> next
+      IfSwitchIsOn _ _ _ next -> next
+      IfSwitchIsOff _ _ _ next -> next
+      IncrementNumber _ _ next -> next
+      LogMsg _ next -> next
+      OpenCover _ next -> next
+      RunScript _ next -> next
+      SampleSensor _ next -> next
+      SampleTextSensor _ next -> next
+      SetNumber _ _ next -> next
+      SetOutputValue _ _ next -> next
+      StopCover _ next -> next
+      ToggleSwitch _ next -> next
+      TurnOffLight _ next -> next
+      TurnOffOutput _ next -> next
+      TurnOffSwitch _ next -> next
+      TurnOnLight _ next -> next
+      TurnOnOutput _ next -> next
+      TurnOnSwitch _ next -> next
+
+    step :: ESPActionF x -> Array
+    step = \case
+      ToggleSwitch @name _ _ -> named "switch.toggle" (Proxy @name)
+      TurnOnSwitch @name _ _ -> named "switch.turn_on" (Proxy @name)
+      TurnOffSwitch @name _ _ -> named "switch.turn_off" (Proxy @name)
+      TurnOnLight @name _ _ -> named "light.turn_on" (Proxy @name)
+      TurnOffLight @name _ _ -> named "light.turn_off" (Proxy @name)
+      LogMsg msg _ -> [object ["logger.log" .= msg]]
+      Delay ms _ -> [object ["delay" .= (show @Text ms <> "ms")]]
+      ComponentUpdate cID _ -> [object ["component.update" .= cID]]
+      ComponentSuspend cID _ -> [object ["component.suspend" .= cID]]
+      IfSwitchIsOn sw thenAction elseAction _ -> ifAction "switch.is_on" sw thenAction elseAction
+      IfSwitchIsOff sw thenAction elseAction _ -> ifAction "switch.is_off" sw thenAction elseAction
+      RunScript @name _ _ -> named "script.execute" (Proxy @name)
+      SetNumber @name _ val _ ->
+        [object ["number.set" .= object ["id" .= nameOf (Proxy @name), "value" .= val]]]
+      IncrementNumber @name _ _ _ -> named "number.increment" (Proxy @name)
+      DecrementNumber @name _ _ _ -> named "number.decrement" (Proxy @name)
+      SetOutputValue @name _ val _ ->
+        [object ["output.set_level" .= object ["id" .= nameOf (Proxy @name), "level" .= val]]]
+      TurnOnOutput @name _ _ -> named "output.turn_on" (Proxy @name)
+      TurnOffOutput @name _ _ -> named "output.turn_off" (Proxy @name)
+      OpenCover @name _ _ -> named "cover.open" (Proxy @name)
+      CloseCover @name _ _ -> named "cover.close" (Proxy @name)
+      StopCover @name _ _ -> named "cover.stop" (Proxy @name)
+      SampleSensor @name _ _ -> named "component.update" (Proxy @name)
+      SampleTextSensor @name _ _ -> named "component.update" (Proxy @name)
+
+    named :: forall name. (KnownSymbol name) => Key -> Proxy name -> Array
+    named key p = [object [key .= nameOf p]]
+
+    nameOf :: forall name. (KnownSymbol name) => Proxy name -> Text
+    nameOf = T.pack . snakeCase . symbolVal
 
 actionBranch :: Key -> ESPAction () -> [(Key, Value)]
 actionBranch key action =
