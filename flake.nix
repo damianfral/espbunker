@@ -2,7 +2,7 @@
   description = "Haskell DSL for generating ESPHome YAML configurations";
 
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
     flake-utils.url = "github:numtide/flake-utils";
     nix-filter.url = "github:numtide/nix-filter";
     feedback.url = "github:NorfairKing/feedback";
