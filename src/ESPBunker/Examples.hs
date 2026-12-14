@@ -34,7 +34,7 @@ binarySensorExample = do
   _ <- commonSetup
   ledOut <- output @"led_out" @LEDC @2 def
   lamp <- light @"lamp" @Monochromatic def $ LightMonochromaticOptions ledOut
-  let blinkScript = replicateM_ 4 $ do
+  let blinkScript = replicateM_ 400 $ do
         turnOnL lamp
         delay 300
         turnOffL lamp
@@ -455,7 +455,7 @@ christmasExample = do
   relaySequenceScript <- script @"relay_sequence" $ do
     log "Starting relay activation sequence..."
 
-    replicateM_ 3 $ do
+    replicateM_ 500 $ do
       runScript relaySequenceOnRightScript
       delay 250
       runScript relaySequenceOffRightScript
