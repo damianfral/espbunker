@@ -7,6 +7,7 @@
 
 module ESPBunker.KeyMapOptions where
 
+import Control.Monad.Codensity (lowerCodensity)
 import Control.Monad.Free (Free (..))
 import Data.Aeson
 import Data.Aeson.Casing (snakeCase)
@@ -26,9 +27,10 @@ import Relude
 class KeyMapOptions a where toKeyMap :: a -> KeyMap Value
 
 mapAction :: Text -> ESPAction () -> Maybe (Key, Value)
-mapAction key = \case
-  Pure _ -> Nothing
-  action -> Just (textKey key, Array $ interpretAction action)
+mapAction key =
+  lowerCodensity >>> \case
+    Pure _ -> Nothing
+    action -> Just (textKey key, Array $ interpretAction $ lift action)
 
 mapMilliseconds :: Text -> Maybe Int -> Maybe (Key, Value)
 mapMilliseconds key val = do

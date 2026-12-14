@@ -9,6 +9,7 @@
 
 module ESPBunker.Actions where
 
+import Control.Monad.Codensity
 import Control.Monad.Free (Free (..), foldFree, liftF)
 import Control.Monad.Writer (MonadWriter (tell), Writer, execWriter)
 import Data.Aeson
@@ -121,7 +122,7 @@ instance Functor ESPActionF where
   fmap f (TurnOnOutput n next) = TurnOnOutput n $ f next
   fmap f (TurnOnSwitch s next) = TurnOnSwitch s $ f next
 
-type ESPAction = Free ESPActionF
+type ESPAction = Codensity (Free ESPActionF)
 
 noAction :: ESPAction ()
 noAction = pure ()
@@ -203,8 +204,8 @@ decrementNumber n v = liftF $ DecrementNumber n v ()
 
 --------------------------------------------------------------------------------
 
-interpretAction :: Free ESPActionF () -> Array
-interpretAction = execWriter . foldFree go
+interpretAction :: ESPAction () -> Array
+interpretAction = execWriter . foldFree go . lowerCodensity
   where
     go :: ESPActionF x -> Writer Array x
     go action = do

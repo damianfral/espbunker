@@ -5,6 +5,7 @@
 
 module ESPBunker.Interpreter.Report (generateReport) where
 
+import Control.Monad.Codensity (lowerCodensity)
 import Control.Monad.Free (Free (..))
 import Control.Monad.Writer (Writer, execWriter, tell)
 import Data.Aeson (Value (String))
@@ -243,8 +244,10 @@ mkAuto source event action
           }
 
 isNoAction :: ESPAction () -> Bool
-isNoAction (Pure _) = True
-isNoAction _ = False
+isNoAction = lowerCodensity >>> isNoAction'
+  where
+    isNoAction' (Pure _) = True
+    isNoAction' _ = False
 
 prettyPlatform :: Text -> Text
 prettyPlatform "gpio" = "GPIO"
@@ -278,68 +281,70 @@ extractLinks km =
     ]
 
 actionNodes :: HashMap Text (ESPAction ()) -> ESPAction () -> [ActionNode]
-actionNodes _ (Pure ()) = []
-actionNodes scripts (Free fx) = actionNode continued
+actionNodes scripts' = lowerCodensity >>> actionNodes' scripts'
   where
-    continued = actionNodes scripts <$> fx
-    label :: forall (n :: Symbol). (KnownSymbol n) => Proxy n -> Text
-    label p = T.pack (snakeCase (symbolVal p))
-    actionNode (CloseCover @name _ children) =
-      [ActionNode ("close " <> label (Proxy @name)) []] <> children
-    actionNode (DecrementNumber @name _ val children) =
-      let name = "decrement " <> label (Proxy @name) <> " by " <> show val
-       in [ActionNode name []] <> children
-    actionNode (Delay ms children) =
-      [ActionNode ("delay " <> show ms <> "ms") []] <> children
-    actionNode (ComponentUpdate cID children) =
-      [ActionNode ("update " <> cID) []] <> children
-    actionNode (ComponentSuspend cID children) =
-      [ActionNode ("suspend " <> cID) []] <> children
-    actionNode (IfSwitchIsOn @name _ thenA elseA children) =
-      let name = label (Proxy @name) <> " is_on"
-          subNodes =
-            actionNodes scripts thenA <> maybe [] (actionNodes scripts) elseA
-       in [ActionNode name subNodes] <> children
-    actionNode (IfSwitchIsOff @name _ thenA elseA children) =
-      let name = label (Proxy @name) <> " is_off"
-          subNodes =
-            actionNodes scripts thenA <> maybe [] (actionNodes scripts) elseA
-       in [ActionNode name subNodes] <> children
-    actionNode (IncrementNumber @name _ val children) =
-      let name = unwords ["increment", label (Proxy @name), "by", show val]
-       in [ActionNode name []] <> children
-    actionNode (LogMsg msg children) =
-      [ActionNode ("log: " <> msg) []] <> children
-    actionNode (OpenCover @name _ children) =
-      [ActionNode ("open " <> label (Proxy @name)) []] <> children
-    actionNode (RunScript @name _script children) =
-      let nm = "run " <> label (Proxy @name)
-          mScript = HashMap.lookup (label (Proxy @name)) scripts
-          nodes = maybe [] (actionNodes scripts) mScript
-       in [ActionNode nm nodes] <> children
-    actionNode (SampleSensor @name _ children) =
-      [ActionNode ("sample " <> label (Proxy @name)) []] <> children
-    actionNode (SampleTextSensor @name _ children) =
-      [ActionNode ("sample " <> label (Proxy @name)) []] <> children
-    actionNode (SetNumber @name _ val children) =
-      let name = "set " <> label (Proxy @name) <> " to " <> show val
-       in [ActionNode name []] <> children
-    actionNode (SetOutputValue @name _ val children) =
-      let name = "set " <> label (Proxy @name) <> " level " <> show val
-       in [ActionNode name []] <> children
-    actionNode (StopCover @name _ children) =
-      [ActionNode ("stop " <> label (Proxy @name)) []] <> children
-    actionNode (ToggleSwitch @name _ children) =
-      [ActionNode ("toggle " <> label (Proxy @name)) []] <> children
-    actionNode (TurnOffLight @name _ children) =
-      [ActionNode ("turn off " <> label (Proxy @name)) []] <> children
-    actionNode (TurnOffOutput @name _ children) =
-      [ActionNode ("turn off output " <> label (Proxy @name)) []] <> children
-    actionNode (TurnOffSwitch @name _ children) =
-      [ActionNode ("turn off switch " <> label (Proxy @name)) []] <> children
-    actionNode (TurnOnLight @name _ children) =
-      [ActionNode ("turn on " <> label (Proxy @name)) []] <> children
-    actionNode (TurnOnOutput @name _ children) =
-      [ActionNode ("turn on output " <> label (Proxy @name)) []] <> children
-    actionNode (TurnOnSwitch @name _ children) =
-      [ActionNode ("turn on switch " <> label (Proxy @name)) []] <> children
+    actionNodes' _ (Pure ()) = []
+    actionNodes' scripts (Free fx) = actionNode continued
+      where
+        continued = actionNodes' scripts <$> fx
+        label :: forall (n :: Symbol). (KnownSymbol n) => Proxy n -> Text
+        label p = T.pack (snakeCase (symbolVal p))
+        actionNode (CloseCover @name _ children) =
+          [ActionNode ("close " <> label (Proxy @name)) []] <> children
+        actionNode (DecrementNumber @name _ val children) =
+          let name = "decrement " <> label (Proxy @name) <> " by " <> show val
+           in [ActionNode name []] <> children
+        actionNode (Delay ms children) =
+          [ActionNode ("delay " <> show ms <> "ms") []] <> children
+        actionNode (ComponentUpdate cID children) =
+          [ActionNode ("update " <> cID) []] <> children
+        actionNode (ComponentSuspend cID children) =
+          [ActionNode ("suspend " <> cID) []] <> children
+        actionNode (IfSwitchIsOn @name _ thenA elseA children) =
+          let name = label (Proxy @name) <> " is_on"
+              subNodes =
+                actionNodes scripts thenA <> maybe [] (actionNodes scripts) elseA
+           in [ActionNode name subNodes] <> children
+        actionNode (IfSwitchIsOff @name _ thenA elseA children) =
+          let name = label (Proxy @name) <> " is_off"
+              subNodes =
+                actionNodes scripts thenA <> maybe [] (actionNodes scripts) elseA
+           in [ActionNode name subNodes] <> children
+        actionNode (IncrementNumber @name _ val children) =
+          let name = unwords ["increment", label (Proxy @name), "by", show val]
+           in [ActionNode name []] <> children
+        actionNode (LogMsg msg children) =
+          [ActionNode ("log: " <> msg) []] <> children
+        actionNode (OpenCover @name _ children) =
+          [ActionNode ("open " <> label (Proxy @name)) []] <> children
+        actionNode (RunScript @name _script children) =
+          let nm = "run " <> label (Proxy @name)
+              mScript = HashMap.lookup (label (Proxy @name)) scripts
+              nodes = maybe [] (actionNodes scripts) mScript
+           in [ActionNode nm nodes] <> children
+        actionNode (SampleSensor @name _ children) =
+          [ActionNode ("sample " <> label (Proxy @name)) []] <> children
+        actionNode (SampleTextSensor @name _ children) =
+          [ActionNode ("sample " <> label (Proxy @name)) []] <> children
+        actionNode (SetNumber @name _ val children) =
+          let name = "set " <> label (Proxy @name) <> " to " <> show val
+           in [ActionNode name []] <> children
+        actionNode (SetOutputValue @name _ val children) =
+          let name = "set " <> label (Proxy @name) <> " level " <> show val
+           in [ActionNode name []] <> children
+        actionNode (StopCover @name _ children) =
+          [ActionNode ("stop " <> label (Proxy @name)) []] <> children
+        actionNode (ToggleSwitch @name _ children) =
+          [ActionNode ("toggle " <> label (Proxy @name)) []] <> children
+        actionNode (TurnOffLight @name _ children) =
+          [ActionNode ("turn off " <> label (Proxy @name)) []] <> children
+        actionNode (TurnOffOutput @name _ children) =
+          [ActionNode ("turn off output " <> label (Proxy @name)) []] <> children
+        actionNode (TurnOffSwitch @name _ children) =
+          [ActionNode ("turn off switch " <> label (Proxy @name)) []] <> children
+        actionNode (TurnOnLight @name _ children) =
+          [ActionNode ("turn on " <> label (Proxy @name)) []] <> children
+        actionNode (TurnOnOutput @name _ children) =
+          [ActionNode ("turn on output " <> label (Proxy @name)) []] <> children
+        actionNode (TurnOnSwitch @name _ children) =
+          [ActionNode ("turn on switch " <> label (Proxy @name)) []] <> children
