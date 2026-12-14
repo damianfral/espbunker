@@ -30,20 +30,20 @@
         inherit system;
         overlays = [self.overlays.default];
       };
+    filteredSrc = nix-filter.lib {
+      root = ./.;
+      include = [
+        "app/"
+        "bench/"
+        "src/"
+        "test/"
+        "package.yaml"
+        "LICENSE"
+      ];
+    };
   in
     {
-      overlays.default = final: prev: let
-        filteredSrc = nix-filter.lib {
-          root = ./.;
-          include = [
-            "app/"
-            "src/"
-            "test/"
-            "package.yaml"
-            "LICENSE"
-          ];
-        };
-      in rec {
+      overlays.default = final: prev: rec {
         espbunker = final.haskell.lib.justStaticExecutables haskellPackages.espbunker;
         haskellPackages =
           prev.haskell.packages.ghc912.override
@@ -83,9 +83,25 @@
           };
         };
       in rec {
-        packages = {
+        packages = rec {
           inherit (pkgs) espbunker;
-          default = packages.espbunker;
+          default = espbunker;
+          bench-results =
+            pkgs.haskell.lib.dontHaddock
+            (pkgs.haskell.lib.overrideCabal
+              (pkgs.haskellPackages.espbunker.overrideAttrs (old: {
+                pname = "espbunker-bench-results";
+                installPhase = ''
+                  runHook preInstall
+                  mkdir -p $out
+                  ./Setup bench --benchmark-options="--output $out/report.html --json $out/results.json --csv $out/results.csv +RTS -T"
+                  runHook postInstall
+                '';
+              }))
+              (old: {
+                doBenchmark = true;
+                doCheck = false;
+              }));
         };
 
         apps = {
@@ -103,12 +119,18 @@
         };
 
         devShells.default = pkgs.haskellPackages.shellFor {
-          packages = p: [packages.espbunker];
+          packages = p: [
+            (pkgs.haskell.lib.overrideCabal p.espbunker (old: {
+              libraryHaskellDepends =
+                (old.libraryHaskellDepends or []) ++ [p.criterion];
+            }))
+          ];
           buildInputs = with pkgs;
           with pkgs.haskellPackages; [
             # actionlint
             alejandra
             cabal-install
+            criterion
             esphome
             feedback.packages.${system}.default
             ghcid

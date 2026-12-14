@@ -68,3 +68,17 @@ tests:
       - sydtest
       - sydtest-discover
       - path
+
+benchmarks:
+  espbunker-bench:
+    main: Main.hs
+    source-dirs: bench
+    ghc-options:
+      - -O2
+      - -rtsopts
+      - -threaded
+      - -with-rtsopts=-N
+    dependencies:
+      - espbunker
+      - criterion
+      - relude
