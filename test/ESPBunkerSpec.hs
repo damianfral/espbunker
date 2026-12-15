@@ -258,68 +258,68 @@ spec = do
           expected = KM.singleton "switch" (Array [Object km])
       nodesToKeyMap [node] `shouldBe` expected
 
-    it "multiple nodes with different keys"
-      $ let espKM = KM.singleton "name" (String "test")
-            wifiKM = KM.singleton "ssid" (String "mywifi")
-            espNode = NodeObject "esphome" espKM
-            wifiNode = NodeObject "wifi" wifiKM
-            expected =
-              KM.fromList
-                [ ("esphome", Object espKM),
-                  ("wifi", Object wifiKM)
-                ]
-         in nodesToKeyMap [espNode, wifiNode] `shouldBe` expected
-
-    it "two NodeArrays with same key concatenates (newest first)"
-      $ let km1 = KM.singleton "id" (String "sw1")
-            km2 = KM.singleton "id" (String "sw2")
-            node1 = NodeArray "switch" (km1 :| [])
-            node2 = NodeArray "switch" (km2 :| [])
-            expected = KM.singleton "switch" (Array [Object km2, Object km1])
-         in nodesToKeyMap [node1, node2] `shouldBe` expected
-
-    it "three NodeArrays with same key concatenates (newest first)"
-      $ let km1 = KM.singleton "id" (String "a")
-            km2 = KM.singleton "id" (String "b")
-            km3 = KM.singleton "id" (String "c")
-            node1 = NodeArray "items" (km1 :| [])
-            node2 = NodeArray "items" (km2 :| [])
-            node3 = NodeArray "items" (km3 :| [])
-            expected =
-              KM.singleton "items" $ Array [Object km3, Object km2, Object km1]
-         in nodesToKeyMap [node1, node2, node3] `shouldBe` expected
-
-    it "NodeObject then NodeArray with same key: object wins (deepMerge _ v2 = v2)"
-      $ let objKM = KM.singleton "name" (String "original")
-            arrKM = KM.singleton "id" (String "new")
-            objNode = NodeObject "x" objKM
-            arrNode = NodeArray "x" (arrKM :| [])
-            expected = KM.singleton "x" (Object objKM)
-         in nodesToKeyMap [objNode, arrNode] `shouldBe` expected
-
-    it "NodeArray then NodeObject with same key: object wins (insert overwrites)"
-      $ let arrKM = KM.singleton "id" (String "first")
-            objKM = KM.singleton "name" (String "second")
-            arrNode = NodeArray "x" (arrKM :| [])
-            objNode = NodeObject "x" objKM
-            expected = KM.singleton "x" (Object objKM)
-         in nodesToKeyMap [arrNode, objNode] `shouldBe` expected
-
-    it "interleaved keys merge independently"
-      $ let kmA1 = KM.singleton "id" $ String "a1"
-            kmA2 = KM.singleton "id" $ String "a2"
-            kmB = KM.singleton "name" $ String "b"
-            nodes =
-              [ NodeArray "switches" (kmA1 :| []),
-                NodeObject "config" kmB,
-                NodeArray "switches" (kmA2 :| [])
+    it "multiple nodes with different keys" $ do
+      let espKM = KM.singleton "name" (String "test")
+          wifiKM = KM.singleton "ssid" (String "mywifi")
+          espNode = NodeObject "esphome" espKM
+          wifiNode = NodeObject "wifi" wifiKM
+          expected =
+            KM.fromList
+              [ ("esphome", Object espKM),
+                ("wifi", Object wifiKM)
               ]
-            expected =
-              KM.fromList
-                [ ("switches", Array [Object kmA2, Object kmA1]),
-                  ("config", Object kmB)
-                ]
-         in nodesToKeyMap nodes `shouldBe` expected
+      nodesToKeyMap [espNode, wifiNode] `shouldBe` expected
+
+    it "two NodeArrays with same key concatenates (newest first)" $ do
+      let km1 = KM.singleton "id" (String "sw1")
+          km2 = KM.singleton "id" (String "sw2")
+          node1 = NodeArray "switch" (km1 :| [])
+          node2 = NodeArray "switch" (km2 :| [])
+          expected = KM.singleton "switch" (Array [Object km2, Object km1])
+      nodesToKeyMap [node1, node2] `shouldBe` expected
+
+    it "three NodeArrays with same key concatenates (newest first)" $ do
+      let km1 = KM.singleton "id" (String "a")
+          km2 = KM.singleton "id" (String "b")
+          km3 = KM.singleton "id" (String "c")
+          node1 = NodeArray "items" (km1 :| [])
+          node2 = NodeArray "items" (km2 :| [])
+          node3 = NodeArray "items" (km3 :| [])
+          expected =
+            KM.singleton "items" $ Array [Object km3, Object km2, Object km1]
+      nodesToKeyMap [node1, node2, node3] `shouldBe` expected
+
+    it "NodeObject then NodeArray with same key: object wins (deepMerge _ v2 = v2)" $ do
+      let objKM = KM.singleton "name" (String "original")
+          arrKM = KM.singleton "id" (String "new")
+          objNode = NodeObject "x" objKM
+          arrNode = NodeArray "x" (arrKM :| [])
+          expected = KM.singleton "x" (Object objKM)
+      nodesToKeyMap [objNode, arrNode] `shouldBe` expected
+
+    it "NodeArray then NodeObject with same key: object wins (insert overwrites)" $ do
+      let arrKM = KM.singleton "id" (String "first")
+          objKM = KM.singleton "name" (String "second")
+          arrNode = NodeArray "x" (arrKM :| [])
+          objNode = NodeObject "x" objKM
+          expected = KM.singleton "x" (Object objKM)
+      nodesToKeyMap [arrNode, objNode] `shouldBe` expected
+
+    it "interleaved keys merge independently" $ do
+      let kmA1 = KM.singleton "id" $ String "a1"
+          kmA2 = KM.singleton "id" $ String "a2"
+          kmB = KM.singleton "name" $ String "b"
+          nodes =
+            [ NodeArray "switches" (kmA1 :| []),
+              NodeObject "config" kmB,
+              NodeArray "switches" (kmA2 :| [])
+            ]
+          expected =
+            KM.fromList
+              [ ("switches", Array [Object kmA2, Object kmA1]),
+                ("config", Object kmB)
+              ]
+      nodesToKeyMap nodes `shouldBe` expected
 
 testExample :: Text -> SomeESPM -> TestDefM outers (Path b Dir) ()
 testExample name (SomeESPM example) = do
