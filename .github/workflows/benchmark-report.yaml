@@ -1,0 +1,33 @@
+name: benchmark-report
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@main
+      - uses: cachix/install-nix-action@master
+      - uses: cachix/cachix-action@master
+        with:
+          name: opensource
+          authToken: "${{ secrets.CACHIX_AUTH_TOKEN }}"
+      - name: Build benchmark report
+        run: nix build -L .#bench-results --accept-flake-config
+      - name: Prepare artifact
+        run: |
+          mkdir -p _site
+          cp -rL result/. _site/
+          cp _site/report.html _site/index.html
+      - name: Compute artifact name
+        id: artifact
+        run: |
+          BRANCH="${GITHUB_REF_NAME//\//-}"
+          echo "name=benchmark-report-${BRANCH}" >> "$GITHUB_OUTPUT"
+      - name: Upload benchmark report artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.artifact.outputs.name }}
+          path: _site
