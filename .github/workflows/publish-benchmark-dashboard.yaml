@@ -1,0 +1,93 @@
+name: publish-benchmark-dashboard
+
+on:
+  push:
+    branches:
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@main
+      - uses: cachix/install-nix-action@master
+      - uses: cachix/cachix-action@master
+        with:
+          name: opensource
+          authToken: "${{ secrets.CACHIX_AUTH_TOKEN }}"
+      - name: Build benchmark report
+        run: nix build -L .#bench-results --accept-flake-config
+      - name: Prepare Pages site
+        run: |
+          mkdir -p _site
+          cp -rL result/. _site/
+          cat > _site/index.html <<'HTML'
+          <!doctype html>
+          <html lang="en">
+          <head>
+            <meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+            <title>espbunker benchmark dashboard</title>
+            <style>
+              body { font-family: system-ui, -apple-system, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; color: #1f2937; }
+              h1 { margin-bottom: 0.25rem; }
+              .meta { color: #6b7280; margin-top: 0; }
+              .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin: 1.5rem 0; }
+              .card { border: 1px solid #d1d5db; border-radius: 8px; padding: 1rem; text-decoration: none; color: inherit; }
+              .card:hover { border-color: #2563eb; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+              .card h2 { margin: 0 0 0.25rem 0; font-size: 1.1rem; }
+              .card p { margin: 0; color: #6b7280; font-size: 0.95rem; }
+              code { background: #f3f4f6; padding: 0.1rem 0.3rem; border-radius: 4px; }
+            </style>
+          </head>
+          <body>
+            <h1>espbunker benchmark dashboard</h1>
+            <p class="meta">Latest benchmark report published from <code>master</code>.</p>
+            <div class="cards">
+              <a class="card" href="report.html">
+                <h2>Criterion report</h2>
+                <p>Interactive HTML benchmark report.</p>
+              </a>
+              <a class="card" href="results.json">
+                <h2>results.json</h2>
+                <p>Raw Criterion results in JSON format.</p>
+              </a>
+              <a class="card" href="results.csv">
+                <h2>results.csv</h2>
+                <p>Raw Criterion results in CSV format.</p>
+              </a>
+            </div>
+            <p class="meta">Generated for commit <code>__COMMIT__</code>.</p>
+          </body>
+          </html>
+          HTML
+          sed -i "s/__COMMIT__/${GITHUB_SHA}/g" _site/index.html
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
