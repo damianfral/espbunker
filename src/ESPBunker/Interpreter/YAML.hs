@@ -6,6 +6,7 @@
 
 module ESPBunker.Interpreter.YAML (generateYAML) where
 
+import Control.Monad.IxCodensity
 import Control.Monad.Writer (Writer, execWriter, tell)
 import Data.Aeson
 import Data.Aeson.Key qualified as K
@@ -27,7 +28,7 @@ interpretESP ::
   forall board board'.
   (KnownSymbol (GetBoardName board), KnownSymbol (GetBoardArch board)) =>
   ESPM board board' () -> [Node]
-interpretESP = execWriter . ifoldFree go
+interpretESP = execWriter . ifoldFree go . lowerIxCodensity
   where
     go :: forall i j. ESPF i j (Writer [Node] ()) -> Writer [Node] ()
     go (MkESPHome @name options next) = do

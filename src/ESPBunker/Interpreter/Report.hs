@@ -7,6 +7,7 @@ module ESPBunker.Interpreter.Report (generateReport) where
 
 import Control.Monad.Codensity (lowerCodensity)
 import Control.Monad.Free (Free (..))
+import Control.Monad.IxCodensity
 import Control.Monad.Writer (Writer, execWriter, tell)
 import Data.Aeson (Value (String))
 import Data.Aeson.Casing (snakeCase)
@@ -120,7 +121,7 @@ generateReport prog = T.unlines $ intercalate [""] blocks
 --------------------------------------------------------------------------------
 
 toReportWriter :: ESPM board board' () -> Writer Report ()
-toReportWriter = ifoldFree reportAlg
+toReportWriter = ifoldFree reportAlg . lowerIxCodensity
   where
     reportAlg :: forall i j. ESPF i j (Writer Report ()) -> Writer Report ()
     reportAlg (MkESPHome _ next) = next

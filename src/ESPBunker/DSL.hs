@@ -9,7 +9,7 @@
 module ESPBunker.DSL where
 
 import Control.Monad.Indexed (IxFunctor (..), ireturn, (>>>=))
-import Control.Monad.Indexed.Free (IxFree (..), iliftFree)
+import Control.Monad.IxCodensity
 import Data.Aeson
 import Data.Aeson.Casing (snakeCase)
 import Data.Aeson.KeyMap (KeyMap, insert, insertWith)
@@ -231,19 +231,19 @@ instance IxFunctor ESPF where
 
 --------------------------------------------------------------------------------
 
-type ESPM from to a = IxFree ESPF from to a
+type ESPM from to a = ImprovedIxFree ESPF from to a
 
 --------------------------------------------------------------------------------
 
 board :: ESPM board board ()
-board = iliftFree $ MkBoard ()
+board = liftImprovedIxFree $ MkBoard ()
 
 esphome ::
   forall name board. (KnownSymbol name) => ESPHomeOptions -> ESPM board board ()
-esphome options = iliftFree $ MkESPHome @name options ()
+esphome options = liftImprovedIxFree $ MkESPHome @name options ()
 
 logger :: ESPM board board ()
-logger = iliftFree $ MkLogger ()
+logger = liftImprovedIxFree $ MkLogger ()
 
 switch ::
   forall name platform pin board.
@@ -260,7 +260,7 @@ switch ::
   ) =>
   SwitchOptions ->
   ESPM board (AddPinComponent name pin board) (Switch name platform pin)
-switch opts = iliftFree $ MkSwitch @name @platform @pin opts Switch
+switch opts = liftImprovedIxFree $ MkSwitch @name @platform @pin opts Switch
 
 binarySensor ::
   forall name platform pin board.
@@ -280,7 +280,7 @@ binarySensor ::
   PlatformToOptions BinarySensor platform ->
   ESPM board (AddPinComponent name pin board) (BinarySensor name platform pin)
 binarySensor options platformOptions =
-  iliftFree
+  liftImprovedIxFree
     $ MkBinarySensor @name @platform @pin options platformOptions BinarySensor
 
 script ::
@@ -289,7 +289,7 @@ script ::
     AssertNameIsAvailable name (GetNames board)
   ) =>
   ESPAction () -> ESPM board (AddComponent name board) (Script name)
-script actions = iliftFree $ MkScript @name actions Script
+script actions = liftImprovedIxFree $ MkScript @name actions Script
 
 light ::
   forall name platform board.
@@ -302,7 +302,7 @@ light ::
   PlatformToOptions Light platform ->
   ESPM board (AddComponent name board) (Light name platform)
 light options platformOptions =
-  iliftFree $ MkLight @name @platform options platformOptions Light
+  liftImprovedIxFree $ MkLight @name @platform options platformOptions Light
 
 sensor ::
   forall name platform pin board.
@@ -322,7 +322,7 @@ sensor ::
   PlatformToOptions Sensor platform ->
   ESPM board (AddPinComponent name pin board) (Sensor name)
 sensor opts platformOpts =
-  iliftFree $ MkSensor @name @platform @pin opts platformOpts Sensor
+  liftImprovedIxFree $ MkSensor @name @platform @pin opts platformOpts Sensor
 
 output ::
   forall name platform pin board.
@@ -340,7 +340,7 @@ output ::
   ) =>
   PlatformToOptions Output platform ->
   ESPM board (AddPinComponent name pin board) (Output name platform)
-output opts = iliftFree (MkOutput @name @platform @pin opts Output)
+output opts = liftImprovedIxFree (MkOutput @name @platform @pin opts Output)
 
 cover ::
   forall name platform board.
@@ -351,7 +351,7 @@ cover ::
   ) =>
   PlatformToOptions Cover platform ->
   ESPM board (AddComponent name board) (Cover name platform)
-cover opts = iliftFree (MkCover @name @platform opts Cover)
+cover opts = liftImprovedIxFree (MkCover @name @platform opts Cover)
 
 button ::
   forall name pin board.
@@ -367,7 +367,7 @@ button ::
   ) =>
   ButtonOptions ->
   ESPM board (AddPinComponent name pin board) ()
-button opts = iliftFree (MkButton @name @pin opts ())
+button opts = liftImprovedIxFree (MkButton @name @pin opts ())
 
 number ::
   forall name board.
@@ -376,7 +376,7 @@ number ::
   ) =>
   NumberOptions ->
   ESPM board (AddComponent name board) (NumberComponent name)
-number opts = iliftFree $ MkNumber @name opts NumberComponent
+number opts = liftImprovedIxFree $ MkNumber @name opts NumberComponent
 
 select ::
   forall name board.
@@ -385,7 +385,7 @@ select ::
   ) =>
   SelectOptions ->
   ESPM board (AddComponent name board) (Select name)
-select opts = iliftFree $ MkSelect @name opts Select
+select opts = liftImprovedIxFree $ MkSelect @name opts Select
 
 textSensor ::
   forall name board.
@@ -393,40 +393,40 @@ textSensor ::
     AssertNameIsAvailable name (GetNames board)
   ) =>
   ESPM board (AddComponent name board) (TextSensor name)
-textSensor = iliftFree $ MkTextSensor @name TextSensor
+textSensor = liftImprovedIxFree $ MkTextSensor @name TextSensor
 
 wifi :: WifiOptions -> ESPM board board Wifi
-wifi opts = iliftFree $ MkWifi opts Wifi
+wifi opts = liftImprovedIxFree $ MkWifi opts Wifi
 
 api :: EncryptionKey -> ESPM board board API
-api key = iliftFree $ MkAPI (APIOptions key) API
+api key = liftImprovedIxFree $ MkAPI (APIOptions key) API
 
 ota :: [OTAOptions] -> ESPM board board OTA
-ota opts = iliftFree $ MkOTA opts OTA
+ota opts = liftImprovedIxFree $ MkOTA opts OTA
 
 webServer :: Int -> ESPM board board WebServer
-webServer port = iliftFree $ MkWebServer (WebServerOptions port) WebServer
+webServer port = liftImprovedIxFree $ MkWebServer (WebServerOptions port) WebServer
 
 i2c ::
   forall name board.
   (KnownSymbol name) =>
   I2COptions ->
   ESPM board board (I2CBus name)
-i2c opts = iliftFree $ MkI2C @name opts I2CBus
+i2c opts = liftImprovedIxFree $ MkI2C @name opts I2CBus
 
 pn532i2c ::
   forall name board.
   (KnownSymbol name) =>
   PN532I2COptions ->
   ESPM board board (PN532I2C name)
-pn532i2c opts = iliftFree $ MkPN532I2C @name opts PN532I2C
+pn532i2c opts = liftImprovedIxFree $ MkPN532I2C @name opts PN532I2C
 
 interval ::
   forall name board.
   (KnownSymbol name) =>
   IntervalOptions ->
   ESPM board board (Interval name)
-interval opts = iliftFree $ MkInterval @name opts Interval
+interval opts = liftImprovedIxFree $ MkInterval @name opts Interval
 
 --------------------------------------------------------------------------------
 
