@@ -14,3 +14,4 @@ ifoldFree ::
   (forall i j. f i j (n ()) -> n ()) -> IxFree f k m () -> n ()
 ifoldFree _ (Pure _) = pure ()
 ifoldFree alg (Free fx) = alg $ imap (ifoldFree alg) fx
+{-# INLINE ifoldFree #-}

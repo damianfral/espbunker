@@ -37,9 +37,11 @@ instance Monad (IxCodensity m i i) where
 
 lowerIxCodensity :: (IxMonad m) => IxCodensity m i j a -> m i j a
 lowerIxCodensity (IxCodensity f) = f ireturn
+{-# INLINE lowerIxCodensity #-}
 
 type ImprovedIxFree m = IxCodensity (IxFree m)
 
 liftImprovedIxFree ::
   (IxMonadFree m (IxFree m), IxFunctor m) => m i j a -> ImprovedIxFree m i j a
 liftImprovedIxFree action = IxCodensity $ \cont -> iliftFree action >>>= cont
+{-# INLINE liftImprovedIxFree #-}
