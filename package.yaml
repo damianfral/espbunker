@@ -63,11 +63,12 @@ tests:
       - -rtsopts
       - -threaded
       - -with-rtsopts=-N
+    system-build-tools:
+      - sydtest-discover
     dependencies:
       - espbunker
       - typed-process
       - sydtest
-      - sydtest-discover
       - path
 
 benchmarks:
